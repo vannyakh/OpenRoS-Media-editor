@@ -1,0 +1,17 @@
+# Publisher artwork and everything made from it stays on your own computer
+data/
+data-film/
+out/
+*.mp4
+*.wav
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.bin
+*.obb
+*.npk
+
+node_modules/
+__pycache__/
+*.pyc
