@@ -25,7 +25,9 @@ if (!gl.getExtension("EXT_color_buffer_float")) throw new Error("No float pictur
 gl.getExtension("OES_texture_float_linear");
 export const worlds = {};
 for (const [id, base] of [["island", "/big-map/data/"], ["race", `${HOST}/race/`]]) {
-  const read = (name) => fetch(name.startsWith("rocky") ? rocky : base + name);
+  const plain = (name) => fetch(name.startsWith("rocky") ? rocky : base + name);
+  // The race pack holds plain .bin and .png files, one of them empty; the site's loader asks for .bin.gz and .webp.
+  const read = id === "island" ? plain : async (name) => name.endsWith(".gz") ? new Response((await (await plain(name.slice(0, -3))).blob()).stream().pipeThrough(new CompressionStream("gzip"))) : plain(name.startsWith("rocky") ? name : name.replace(/\.webp$/, ".png"));
   const world = await loadWorld(read, () => {}), renderer = new Renderer(view, world, read);
   await renderer.load(() => {});
   worlds[id] = { world, renderer, solids: new Solids(world) };
@@ -203,7 +205,7 @@ for (const { renderer } of Object.values(worlds)) { // the map draws into our ow
 const cast = await (await fetch(`${HOST}/cast/cast.json`)).json(), pictures = [], models = {};
 const wanted = new Set(Object.values(cast.models).flatMap((m) => m.subs.flatMap((s) => [s.texture, s.normal, s.control])));
 wanted.delete(-1);
-await Promise.all([...wanted].map(async (i) => { pictures[i] = await worlds.island.renderer.picture.call({ gl, aniso: worlds.island.renderer.aniso, readMap: fetch.bind(window) }, `${HOST}/cast/${i}.png`); }));
+await Promise.all([...wanted].map(async (i) => { pictures[i] = await worlds.island.renderer.picture.call(Object.create(worlds.island.renderer, { readMap: { value: fetch.bind(window) } }), `${HOST}/cast/${i}.png`); }));
 await Promise.all(Object.entries(cast.models).map(async ([id, m]) => {
   const raw = await (await fetch(`${HOST}/cast/${id}.bin`)).arrayBuffer(), vb = gl.createBuffer(), ib = gl.createBuffer(), vao = gl.createVertexArray();
   gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(raw, 0, m.points * 36), gl.STATIC_DRAW);
